@@ -1,0 +1,728 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Truk Derek Simulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Game 3D simulator truk derek di kota modern dengan jalan 4 lajur. Pilih derek gantung tronton atau flatbed towing hidrolik engkel, derek hanya kendaraan darurat yang sesuai aturan, antar ke depo. Level 1 sampai 20 untuk tiap truk. Mirip game tow truck simulator, dimainkan dengan keyboard atau tombol sentuh.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: kanvas 3D layar penuh, HUD di atasnya, menu kartu pilihan truk + grid level */
+:root{--ink:#0e141b;--panel:#151d27;--panel2:#1c2735;--line:#2b394b;--fg:#eef2f6;--dim:#94a3b5;--amber:#ffb703;--red:#ff4d4d;--green:#35d07f;
+--fd:'Barlow Condensed',Impact,'Arial Narrow',sans-serif;--fb:'Barlow',system-ui,-apple-system,sans-serif;color-scheme:dark}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--fg);font:15px/1.4 var(--fb);overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.hide{display:none!important}
+.hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.chip{background:rgba(14,20,27,.78);border:1px solid var(--line);border-radius:6px;padding:8px 12px;backdrop-filter:blur(4px)}
+.chip small{display:block;color:var(--dim);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.chip b{font:700 26px/1.05 var(--fd);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.stats{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+.warn b{color:var(--red)}
+#mm{width:min(170px,36vw);aspect-ratio:1;height:auto;background:#17202b;border:1px solid var(--line);border-radius:6px;display:block}
+.mapcol{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none}
+.gps{width:min(170px,36vw);box-sizing:border-box;padding:6px 8px;font-size:12px}
+.gps small{margin-bottom:3px}
+.gr{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.gr i{font:700 12px var(--fb);font-style:normal;color:#04140c;border-radius:3px;min-width:16px;height:16px;line-height:16px;text-align:center}
+.gr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gr b{font:600 12px var(--fb);font-variant-numeric:tabular-nums}
+.bottom{display:flex;justify-content:center;align-items:flex-end;min-height:90px}
+#speed{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+#prompt{background:rgba(14,20,27,.85);border:1px solid var(--amber);color:var(--amber);border-radius:6px;padding:8px 14px;font:600 18px var(--fb);text-align:center;max-width:min(520px,calc(100vw - 32px))}
+#msg{position:absolute;left:50%;top:20%;transform:translateX(-50%);width:min(620px,calc(100vw - 32px));background:rgba(60,10,10,.94);border:2px solid var(--red);border-radius:8px;padding:14px 18px;text-align:center;pointer-events:none}
+#msg.ok{background:rgba(8,48,28,.94);border-color:var(--green)}
+#msg b{display:block;font:700 22px/1.2 var(--fd);letter-spacing:.02em}
+#msg span{display:block;color:var(--dim);margin-top:4px;font-size:14px}
+.ov{position:absolute;inset:0;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:linear-gradient(180deg,rgba(14,20,27,.55),rgba(14,20,27,.88));touch-action:pan-y}
+.panel{width:min(940px,100%);margin:auto;background:rgba(21,29,39,.92);border:1px solid var(--line);border-radius:10px;padding:clamp(16px,3vw,28px);min-width:0}
+h1{font:700 clamp(34px,7vw,56px)/.95 var(--fd);margin:0 0 6px;letter-spacing:.02em;text-transform:uppercase}
+h1 em{font-style:normal;color:var(--amber)}
+.sub{color:var(--dim);margin:0 0 18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:18px}
+.card{text-align:left;background:var(--panel2);border:2px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.card[aria-pressed=true]{border-color:var(--amber)}
+.card h2{font:700 26px/1.05 var(--fd);margin:0 0 2px;text-transform:uppercase}
+.card .tag{color:var(--amber);font-size:13px;font-weight:600;margin-bottom:8px}
+.card ul{margin:0;padding-left:18px;color:var(--dim);font-size:14px}
+.card li+li{margin-top:3px}
+h3{font:700 20px var(--fd);letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px;color:var(--dim)}
+.lv{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px}
+.lv button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:10px 0;font:700 22px var(--fd);font-variant-numeric:tabular-nums}
+.lv button:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
+.lv button.cur{border-color:var(--amber);background:#2b2410}
+.lv button:disabled{opacity:.35;cursor:not-allowed}
+.help{margin:16px 0 0;color:var(--dim);font-size:13px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{background:var(--amber);color:#1a1300;border:0;border-radius:6px;padding:10px 20px;font:700 20px var(--fd);letter-spacing:.04em;text-transform:uppercase}
+.btn.alt{background:var(--panel2);color:var(--fg);border:1px solid var(--line)}
+.res{font:700 clamp(30px,6vw,48px)/1 var(--fd);text-transform:uppercase;margin:0 0 6px}
+.res.win{color:var(--green)}.res.lose{color:var(--red)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:12px 0;font-variant-numeric:tabular-nums}
+.kv dt{color:var(--dim)}.kv dd{margin:0;font-weight:600}
+.touch{display:none;position:absolute;left:0;right:0;bottom:0;justify-content:space-between;align-items:flex-end;pointer-events:none;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.touch.on{display:flex}
+.touch div{display:flex;gap:10px;pointer-events:auto}
+.touch button{width:64px;height:64px;border-radius:50%;background:rgba(21,29,39,.8);border:2px solid var(--line);font:700 22px var(--fd);touch-action:none}
+.touch button:active,.touch button.dn{background:var(--amber);color:#1a1300}
+@media (pointer:coarse){#speed{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}
+</style>
+
+<canvas id="c"></canvas>
+
+<div class="hud hide" id="hud">
+  <div class="top">
+    <div class="stats">
+      <div class="chip"><small id="hTruck">Truk</small><b id="hLevel">Level 1</b></div>
+      <div class="chip"><small>Waktu</small><b id="hTime">0:00</b></div>
+      <div class="chip"><small>Selesai</small><b id="hGoal">0/0</b></div>
+      <div class="chip" id="hMisBox"><small>Kesalahan</small><b id="hMis">0/3</b></div>
+    </div>
+    <div class="mapcol"><canvas id="mm" width="340" height="340"></canvas><div class="chip gps" id="gps"></div></div>
+  </div>
+  <div class="bottom"><div id="prompt" class="hide"></div></div>
+  <div class="chip" id="speed"><small>Kecepatan</small><b id="hSpeed">0 km/j</b></div>
+  <div id="msg" class="hide"></div>
+</div>
+
+<div class="touch" id="touch">
+  <div><button data-k="left" aria-label="Kiri">&lt;</button><button data-k="right" aria-label="Kanan">&gt;</button></div>
+  <div><button data-k="act" aria-label="Aksi">E</button><button data-k="brake" aria-label="Rem">REM</button><button data-k="gas" aria-label="Gas">GAS</button></div>
+</div>
+
+<div class="ov" id="menu">
+  <div class="panel">
+    <h1>Truk <em>Derek</em> Simulator</h1>
+    <p class="sub">Derek kendaraan darurat di kota, antar ke bengkel derek, jangan salah angkut.</p>
+    <div class="cards" id="cards"></div>
+    <h3>Pilih level</h3>
+    <div class="lv" id="lv"></div>
+    <p class="help">Kendaraan darurat ditandai lampu kedip, asap, dan muncul di GPS (B bus, T truk, M mobil). Kontrol: W/A/S/D atau panah untuk jalan, Spasi rem tangan, E untuk derek atau lepas muatan di depo. Berhenti dulu sebelum menekan E.</p>
+  </div>
+</div>
+
+<div class="ov hide" id="result">
+  <div class="panel" style="max-width:520px">
+    <p class="res" id="rTitle"></p>
+    <p class="sub" id="rSub"></p>
+    <dl class="kv" id="rKv"></dl>
+    <div class="btns"><button class="btn" id="rNext">Level berikutnya</button><button class="btn alt" id="rRetry">Ulangi</button><button class="btn alt" id="rMenu">Menu</button></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const V3=THREE.Vector3;
+const wrap=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let seed=7;const srnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+const R=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- progres tersimpan ---------- */
+let mem={gantung:1,flatbed:1};
+function loadProg(){try{const s=localStorage.getItem('towsim.v1');if(s)mem=Object.assign(mem,JSON.parse(s))}catch(e){}}
+function saveProg(){try{localStorage.setItem('towsim.v1',JSON.stringify(mem))}catch(e){}}
+loadProg();
+
+/* ---------- renderer & scene ---------- */
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const SKY=0xa9d4f5;
+const scene=new THREE.Scene();scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,90,440);
+const cam=new THREE.PerspectiveCamera(60,1,0.5,900);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x6f7680,0.85));
+const sun=new THREE.DirectionalLight(0xfff0d2,0.95);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-70,right:70,top:70,bottom:-70,near:10,far:280});
+scene.add(sun,sun.target);
+function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+window.addEventListener('resize',resize);resize();
+
+/* ---------- helper geometri ---------- */
+const mats={},bmats={},geos={},cyls={};
+const mat=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+const bmat=c=>bmats[c]||(bmats[c]=new THREE.MeshBasicMaterial({color:c}));
+const bgeo=(w,h,d)=>{const k=w+'_'+h+'_'+d;return geos[k]||(geos[k]=new THREE.BoxGeometry(w,h,d))};
+function mk(w,h,d,c,x,y,z,p,basic){const m=new THREE.Mesh(bgeo(w,h,d),basic?bmat(c):mat(c));m.position.set(x,y,z);m.castShadow=!basic;p.add(m);return m}
+function wheel(r,wd,x,y,z,p,steer){
+  const k=r+'_'+wd;const geo=cyls[k]||(cyls[k]=new THREE.CylinderGeometry(r,r,wd,14));
+  const piv=new THREE.Group();piv.position.set(x,y,z);
+  const spin=new THREE.Group();
+  const m=new THREE.Mesh(geo,mat(0x141414));m.rotation.z=Math.PI/2;m.castShadow=true;spin.add(m);
+  spin.add(new THREE.Mesh(bgeo(wd+0.02,r*0.9,r*0.9),mat(0x9aa0a8)));
+  piv.add(spin);p.add(piv);return {piv,spin,r,steer:!!steer};
+}
+const GLASS=0x1b2735;
+
+/* ---------- kota ---------- */
+const ROADS=[-150,0,150],HALF=240,RW=10.2;
+const WS={x0:16,x1:66,z0:170,z1:220,cz:195};
+const gapAt=(t,pad)=>ROADS.some(c=>Math.abs(t-c)<pad);
+function intervals(pad){const a=[];let s=-HALF;for(const c of ROADS){a.push([s,c-pad]);s=c+pad}a.push([s,HALF]);return a.filter(i=>i[1]-i[0]>0.5)}
+const nearWS=(x,z)=>x>5&&x<80&&z>160&&z<230;
+function flat(w,h,d,c,x,y,z){const m=new THREE.Mesh(bgeo(w,h,d),mat(c));m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m}
+function buildWorkshop(){
+  const {x0,x1,z0,z1,cz}=WS,cx=(x0+x1)/2,wd=x1-x0,dp=z1-z0,WALL=0xd9dce1,NAVY=0x1c2a3d;
+  const cv=document.createElement('canvas');cv.width=cv.height=512;const g=cv.getContext('2d');
+  g.fillStyle='#8f959c';g.fillRect(0,0,512,512);
+  g.fillStyle='#17744a';g.fillRect(70,40,402,432);
+  g.strokeStyle='#fff';g.lineWidth=6;g.strokeRect(70,40,402,432);
+  g.strokeStyle='#f2b705';g.lineWidth=8;g.setLineDash([28,18]);g.strokeRect(14,14,484,484);g.setLineDash([]);
+  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
+  g.save();g.translate(271,256);g.rotate(Math.PI/2);g.font='700 66px "Barlow Condensed",Impact,sans-serif';g.fillText('ZONA LEPAS DEREK',0,0);g.restore();
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(wd,dp),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(cv)}));
+  fl.rotation.x=-Math.PI/2;fl.position.set(cx,0.03,cz);fl.receiveShadow=true;scene.add(fl);
+  mk(1,11,dp,WALL,x1-0.5,5.5,cz,scene);
+  mk(wd,11,1,WALL,cx,5.5,z0+0.5,scene);mk(wd,11,1,WALL,cx,5.5,z1-0.5,scene);
+  const roof=mk(wd+2,0.8,dp+2,0x5b6470,cx,11.4,cz,scene);roof.castShadow=false;
+  mk(1.2,3.2,dp,NAVY,x0,9.4,cz,scene);
+  mk(1.2,11,1.2,NAVY,x0,5.5,z0+0.6,scene);mk(1.2,11,1.2,NAVY,x0,5.5,z1-0.6,scene);
+  const sc=document.createElement('canvas');sc.width=1840;sc.height=120;const s=sc.getContext('2d');
+  s.fillStyle='#1c2a3d';s.fillRect(0,0,1840,120);s.fillStyle='#ffb703';s.font='700 92px "Barlow Condensed",Impact,sans-serif';s.textAlign='center';s.textBaseline='middle';
+  s.fillText('BENGKEL DEREK  ·  DEPO  ·  24 JAM',920,64);
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(46,3),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc)}));
+  sg.rotation.y=-Math.PI/2;sg.position.set(x0-0.65,9.4,cz);scene.add(sg);
+  for(const xi of[30,46,60])for(const zi of[182,208])mk(8,0.12,1.4,0xfff6d8,xi,10.95,zi,scene,true);
+  mk(2,1,12,0x6b7078,x1-2,0.5,z0+12,scene);mk(1.6,1.9,3.5,0xc7342f,x1-2,0.95,z1-8,scene);
+  for(let i=0;i<3;i++){const t=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.35,12),mat(0x151515));t.position.set(x1-3,0.2+i*0.36,z0+26);t.castShadow=true;scene.add(t)}
+  for(let i=0;i<4;i++){const t=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,1,10),mat(0x2f6fd0));t.position.set(x1-3+(i%2)*1.0,0.5,z1-20+Math.floor(i/2)*1.0);t.castShadow=true;scene.add(t)}
+}
+function buildCity(){
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(1500,1500),mat(0x7b828b));
+  ground.rotation.x=-Math.PI/2;ground.position.y=-0.03;ground.receiveShadow=true;scene.add(ground);
+  const asp=mat(0x2d3036),d=new THREE.Object3D();
+  for(const c of ROADS){
+    const a=new THREE.Mesh(new THREE.PlaneGeometry(20.4,480),asp);a.rotation.x=-Math.PI/2;a.position.set(c,0.01,0);a.receiveShadow=true;scene.add(a);
+    const b=new THREE.Mesh(new THREE.PlaneGeometry(480,20.4),asp);b.rotation.x=-Math.PI/2;b.position.set(0,0.012,c);b.receiveShadow=true;scene.add(b);
+  }
+  for(const c of ROADS)for(const [a,b] of intervals(RW+0.3)){
+    const len=b-a,m=(a+b)/2;
+    for(const o of[-0.12,0.12]){mk(0.12,0.02,len,0xf2b705,c+o,0.03,m,scene,true);mk(len,0.02,0.12,0xf2b705,m,0.032,c+o,scene,true)}
+    for(const o of[-7.2,7.2]){mk(0.14,0.02,len,0xf2f2f2,c+o,0.03,m,scene,true);mk(len,0.02,0.14,0xf2f2f2,m,0.032,c+o,scene,true)}
+  }
+  const dz=new THREE.InstancedMesh(bgeo(0.14,0.02,3),bmat(0xf2f2f2),500),dx=new THREE.InstancedMesh(bgeo(3,0.02,0.14),bmat(0xf2f2f2),500);let nz=0,nx=0;
+  for(const c of ROADS)for(const o of[-3.6,3.6])for(let t=-236;t<236;t+=8){
+    if(gapAt(t,13.5))continue;
+    d.position.set(c+o,0.03,t);d.updateMatrix();dz.setMatrixAt(nz++,d.matrix);
+    d.position.set(t,0.032,c+o);d.updateMatrix();dx.setMatrixAt(nx++,d.matrix);
+  }
+  dz.count=nz;dx.count=nx;scene.add(dz,dx);
+  const zz=new THREE.InstancedMesh(bgeo(0.6,0.02,3.4),bmat(0xf2f2f2),300),zx=new THREE.InstancedMesh(bgeo(3.4,0.02,0.6),bmat(0xf2f2f2),300);let a1=0,a2=0;
+  for(const a of ROADS)for(const b of ROADS)for(const s of[-1,1])for(let o=-8.4;o<=8.5;o+=1.4){
+    d.position.set(a+o,0.034,b+s*12.5);d.updateMatrix();zz.setMatrixAt(a1++,d.matrix);
+    d.position.set(a+s*12.5,0.036,b+o);d.updateMatrix();zx.setMatrixAt(a2++,d.matrix);
+  }
+  zz.count=a1;zx.count=a2;scene.add(zz,zx);
+  for(const c of ROADS)for(const s of[-1,1]){
+    for(const [a,b] of intervals(RW))flat(3.2,0.2,b-a,0xb9bcc0,c+s*11.8,0.1,(a+b)/2);
+    for(const [a,b] of intervals(13.4))flat(b-a,0.2,3.2,0xb9bcc0,(a+b)/2,0.1,c+s*11.8);
+    mk(20.4,1.0,0.7,0xff7a1a,c,0.5,s*(HALF+0.4),scene);mk(0.7,1.0,20.4,0xff7a1a,s*(HALF+0.4),0.5,c,scene);
+  }
+  buildWorkshop();
+  // gedung
+  const tc={},bm={};
+  const PAL=[[0x2b4a66,0x8cc2ee],[0xd9d4ca,0x4f6b86],[0xa9654a,0xcfe3ee],[0x2a5c5e,0x9bdad0],[0x30343c,0x7aa3c9],[0xc9cfd6,0x5c7fa3]];
+  const hx=n=>'#'+n.toString(16).padStart(6,'0');
+  const winMat=(p,n,ry)=>{const k=p+'_'+n+'_'+ry;if(bm[k])return bm[k];
+    const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+    x.fillStyle=hx(PAL[p][0]);x.fillRect(0,0,64,64);
+    const gr=x.createLinearGradient(0,10,0,54);gr.addColorStop(0,hx(PAL[p][1]));gr.addColorStop(1,'#35506b');
+    x.fillStyle=gr;x.fillRect(9,10,46,42);x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=2;x.strokeRect(9,10,46,42);
+    const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(n,ry);t.anisotropy=4;
+    return bm[k]=new THREE.MeshLambertMaterial({map:t})};
+  const put=(cx,cz,n,ry)=>{const s=n*3.6,h=ry*3.6,b=new THREE.Mesh(bgeo(s,h,s),winMat(Math.floor(srnd()*PAL.length),n,ry));b.position.set(cx,h/2,cz);scene.add(b)};
+  const cols=[[-330,-163.4],[-136.6,-13.4],[13.4,136.6],[163.4,330]];
+  for(const bx of cols)for(const bz of cols){
+    const nx=Math.max(1,Math.floor((bx[1]-bx[0])/28)),nz=Math.max(1,Math.floor((bz[1]-bz[0])/28)),cw=(bx[1]-bx[0])/nx,cd=(bz[1]-bz[0])/nz;
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+      const cx=bx[0]+(i+.5)*cw,cz=bz[0]+(j+.5)*cd,n=Math.max(3,Math.round((Math.min(cw,cd)-4-srnd()*4)/3.6));
+      if(Math.abs(cx-41)<25+n*1.8+5&&Math.abs(cz-195)<25+n*1.8+5)continue;
+      const ry=srnd()<0.3?Math.round((40+srnd()*70)/3.6):Math.round((10+srnd()*32)/3.6);
+      put(cx,cz,n,ry);
+    }
+  }
+  for(const c of ROADS)for(const s of[-1,1]){put(c,s*(HALF+16),7,Math.round((20+srnd()*30)/3.6));put(s*(HALF+16),c,7,Math.round((20+srnd()*30)/3.6))}
+  // pohon & lampu jalan
+  const trees=[],poles=[];
+  for(const c of ROADS)for(const s of[-1,1]){
+    for(let t=-232;t<=232;t+=18){if(gapAt(t,17))continue;const jt=t+srnd()*3;
+      if(!nearWS(c+s*13.9,jt))trees.push([c+s*13.9,jt]);if(!nearWS(jt,c+s*13.9))trees.push([jt,c+s*13.9])}
+    for(let t=-225;t<=225;t+=30){const u=t+(s>0?15:0);if(gapAt(u,16))continue;
+      if(!nearWS(c+s*10.9,u))poles.push([c+s*10.9,u,s,0]);if(!nearWS(u,c+s*10.9))poles.push([u,c+s*10.9,s,1])}
+  }
+  const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15,0.2,2.2,6),mat(0x6b4a2f),trees.length),leaf=new THREE.InstancedMesh(new THREE.SphereGeometry(1.6,8,6),mat(0x3f8a4a),trees.length);
+  const pole=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08,0.1,7,6),mat(0x555a62),poles.length),arm=new THREE.InstancedMesh(bgeo(1.8,0.12,0.12),mat(0x555a62),poles.length),lamp=new THREE.InstancedMesh(bgeo(0.6,0.12,0.3),bmat(0xfff1b0),poles.length);
+  trees.forEach((p,i)=>{d.rotation.set(0,0,0);d.scale.set(1,1,1);d.position.set(p[0],1.1,p[1]);d.updateMatrix();trunk.setMatrixAt(i,d.matrix);d.position.y=3.6;d.scale.setScalar(0.9+srnd()*0.4);d.updateMatrix();leaf.setMatrixAt(i,d.matrix)});
+  poles.forEach((p,i)=>{const [x,z,s,ax]=p;d.scale.set(1,1,1);d.rotation.set(0,ax?Math.PI/2:0,0);
+    d.position.set(x,3.5,z);d.updateMatrix();pole.setMatrixAt(i,d.matrix);
+    d.position.set(ax?x:x-s*0.9,7,ax?z-s*0.9:z);d.updateMatrix();arm.setMatrixAt(i,d.matrix);
+    d.position.set(ax?x:x-s*1.7,6.9,ax?z-s*1.7:z);d.updateMatrix();lamp.setMatrixAt(i,d.matrix)});
+  [trunk,leaf,pole,arm,lamp].forEach(m=>{m.castShadow=m===trunk||m===leaf;scene.add(m)});
+}
+buildCity();
+
+/* ---------- kendaraan ---------- */
+const VT={
+  hatch:{n:'Hatchback',l:3.8,w:1.7,h:1.45,t:1.0,c:'car'},
+  sedan:{n:'Sedan',l:4.5,w:1.8,h:1.45,t:1.3,c:'car'},
+  suv:{n:'SUV',l:4.8,w:1.95,h:1.75,t:1.9,c:'car'},
+  van:{n:'Van Besar',l:5.4,w:2.0,h:2.2,t:2.8,c:'car'},
+  pickup:{n:'Pickup Bak',l:5.3,w:1.95,h:1.9,t:2.4,c:'car'},
+  truck:{n:'Truk Box',l:7.5,w:2.4,h:3.3,t:8.5,c:'heavy'},
+  bus:{n:'Bus',l:11,w:2.55,h:3.3,t:12,c:'heavy'}
+};
+const LIGHT=['hatch','sedan','suv'],HCAR=['van','pickup'],HEAVY=['truck','bus'];
+const CARCOL=[0xd33a3a,0x2f6fd0,0xf2f2f2,0x2b2b2e,0xe3b23c,0x3a9a5b,0x8e8e96,0x7a3fb0];
+const BIGCOL=[0xf2f2f2,0x2f6fd0,0xe3b23c,0xd9631e,0x3a9a5b,0xc7342f];
+function buildVehicle(type,col){
+  const d=VT[type],{l,w,h}=d,g=new THREE.Group();g.rotation.order='YXZ';
+  const wr=d.c==='car'?0.33:0.5;
+  if(type==='bus'){
+    mk(w*.95,0.4,l,0x2a2c30,0,wr+0.2,0,g);
+    mk(w,h-0.6,l,col,0,wr+0.4+(h-0.6)/2,0,g);
+    mk(w+0.03,0.8,l-1.6,GLASS,0,wr+0.4+1.45,-0.3,g);
+    mk(w*.92,0.9,0.06,GLASS,0,wr+0.4+1.5,l/2+0.01,g);
+    mk(w*.8,0.12,l*.8,0xe9eaec,0,h+0.02,0,g);
+  }else if(type==='truck'){
+    mk(w*.95,0.4,l,0x2a2c30,0,wr+0.2,0,g);
+    mk(w,1.9,2.0,col,0,wr+0.4+0.95,l/2-1.1,g);
+    mk(w*.9,0.8,0.06,GLASS,0,wr+0.4+1.3,l/2-0.08,g);
+    mk(w,2.4,l-2.4,0xe9eaec,0,wr+0.4+1.2,-1.2,g);
+  }else{
+    const hb=type==='van'?0.7:0.38;
+    mk(w,h*hb,l,col,0,wr*0.9+h*hb/2,0,g);
+    if(type==='van'){mk(w+0.02,h*.22,l*.6,GLASS,0,h*.62,l*.12,g)}
+    else if(type==='pickup'){mk(w*.92,h*.3,l*.38,col,0,wr*.9+h*.38+h*.15,l*.18,g);mk(w*.95,h*.2,l*.36,GLASS,0,wr*.9+h*.38+h*.15,l*.18,g);mk(w,h*.16,l*.5,col,0,wr*.9+h*.38+h*.08,-l*.24,g)}
+    else{mk(w*.92,h*.34,l*.55,col,0,wr*.9+h*.38+h*.17,-l*.05,g);mk(w*.97,h*.2,l*.5,GLASS,0,wr*.9+h*.38+h*.17,-l*.05,g)}
+  }
+  const hy=d.c==='car'?wr*.9+h*.2:1.0;
+  for(const s of[-1,1]){mk(0.3,0.14,0.05,0xfff6c8,s*w*.32,hy,l/2+0.01,g,true);mk(0.3,0.12,0.05,0xc01818,s*w*.32,hy,-l/2-0.01,g,true)}
+  const wz=d.c==='car'?[l*.31,-l*.31]:type==='bus'?[l/2-1.6,-l/2+1.8]:[l/2-1.0,-l/2+1.4,-l/2+2.6];
+  for(const z of wz)for(const s of[-1,1])wheel(wr,0.26,s*(w/2-0.12),wr,z,g);
+  return g;
+}
+function addEmergency(g,type,kind){
+  const d=VT[type];
+  const sCol=kind==='crash'?0xff2a2a:0xffa31a;
+  const st=new THREE.Mesh(new THREE.SphereGeometry(0.2,8,6),bmat(sCol));st.position.set(0,d.h+0.25,0);g.add(st);
+  const sm=[];
+  for(let i=0;i<4;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(0.4,8,6),new THREE.MeshBasicMaterial({color:kind==='crash'?0x2a2a2a:0xe4e4e4,transparent:true,opacity:.5,depthWrite:false}));g.add(m);sm.push({m,ph:i/4})}
+  if(kind==='crash'){
+    g.rotation.z=(Math.random()<.5?-1:1)*R(0.1,0.18);
+    mk(d.w+0.02,Math.min(1.1,d.h*.28),0.9,0x1a1a1a,0,0.6,d.l/2-0.4,g);
+  }else{
+    const tri=new THREE.Mesh(new THREE.ConeGeometry(0.35,0.7,3),bmat(0xe02424));tri.position.set(0,0.35,-d.l/2-4.5);g.add(tri);
+  }
+  return {st,sm,h:d.h,l:d.l};
+}
+
+/* ---------- truk pemain ---------- */
+function buildGantung(){
+  const g=new THREE.Group(),T={g,wh:[],wb:5.5,vmax:23,acc:5.5,maxSteer:0.55,cam:{d:15,h:6.2},hw:1.25,circ:[[3.6,1.5],[0.6,1.5],[-2.6,1.5]],range:12,name:'Derek Gantung Tronton'};
+  mk(2.3,0.45,9.8,0x2b2e33,0,1.0,0,g);
+  mk(2.5,2.3,2.5,0xd9361e,0,2.45,3.45,g);
+  mk(2.4,0.95,0.06,GLASS,0,2.95,4.72,g);
+  mk(2.0,0.45,0.06,0x15171a,0,1.75,4.72,g);
+  mk(2.3,0.6,1.2,0xd9361e,0,3.9,3.2,g);
+  for(const s of[-1,1])mk(0.4,0.2,0.06,0xfff6c8,s*0.9,1.5,4.73,g,true);
+  mk(2.5,0.22,5.4,0x3a3d44,0,1.33,-1.4,g);
+  mk(1.6,0.7,1.6,0xffb703,0,1.8,-2.4,g);
+  const bp=new THREE.Group();bp.position.set(0,2.3,-2.6);bp.rotation.x=0.55;g.add(bp);
+  mk(0.45,0.45,6.2,0xffb703,0,0,-3.0,bp);
+  const tip=new V3(0,5.5,-7.8);
+  const cable=new THREE.Mesh(bgeo(0.07,0.07,1),bmat(0x111111));g.add(cable);
+  const hook=new THREE.Mesh(bgeo(0.35,0.35,0.35),mat(0x222222));hook.castShadow=true;g.add(hook);
+  T.cable=(F)=>{const dv=F.clone().sub(tip),len=dv.length();cable.position.copy(tip).addScaledVector(dv,.5);cable.scale.z=len;cable.quaternion.setFromUnitVectors(new V3(0,0,1),dv.normalize());hook.position.copy(F)};
+  T.idleHook=new V3(0,3.0,-7.8);T.cable(T.idleHook);
+  const bc=mk(1.0,0.14,0.3,0xffb000,0,4.3,3.2,g,true);T.beacon=bc;
+  for(const s of[-1,1]){T.wh.push(wheel(0.55,0.4,s*1.2,0.55,3.4,g,true));
+    for(const z of[-1.4,-2.9]){T.wh.push(wheel(0.55,0.32,s*1.25,0.55,z,g));T.wh.push(wheel(0.55,0.32,s*0.82,0.55,z,g))}}
+  return T;
+}
+function buildFlatbed(){
+  const g=new THREE.Group(),T={g,wh:[],wb:3.9,vmax:28,acc:8,maxSteer:0.6,cam:{d:11.5,h:4.6},hw:1.0,circ:[[2.3,1.2],[0,1.2],[-2.3,1.2]],range:9,name:'Flatbed Towing Hidrolik'};
+  mk(1.9,0.28,7.6,0x2b2e33,0,0.78,-0.5,g);
+  mk(2.0,1.9,1.8,0x1d5fd1,0,1.95,2.6,g);
+  mk(1.9,0.85,0.06,GLASS,0,2.3,3.51,g);
+  mk(1.5,0.4,0.06,0x15171a,0,1.3,3.51,g);
+  for(const s of[-1,1])mk(0.35,0.18,0.06,0xfff6c8,s*0.7,1.2,3.52,g,true);
+  T.beacon=mk(1.0,0.14,0.3,0xffb703,0,2.98,2.6,g,true);
+  const bed=new THREE.Group();bed.position.set(0,1.0,-1.2);g.add(bed);T.bed=bed;
+  mk(2.0,0.14,5.9,0xb9bec5,0,0.07,-0.05,bed);
+  for(const s of[-1,1])mk(0.08,0.22,5.9,0x8d939b,s*1.0,0.25,-0.05,bed);
+  mk(2.0,0.9,0.12,0x8d939b,0,0.55,2.9,bed);
+  mk(0.18,0.18,2.2,0x777b82,0,-0.18,0.2,bed);
+  for(const s of[-1,1]){T.wh.push(wheel(0.42,0.3,s*1.0,0.42,2.5,g,true));
+    T.wh.push(wheel(0.42,0.26,s*1.0,0.42,-2.1,g));T.wh.push(wheel(0.42,0.26,s*0.68,0.42,-2.1,g))}
+  return T;
+}
+const TRUCKS={gantung:buildGantung(),flatbed:buildFlatbed()};
+for(const k in TRUCKS){scene.add(TRUCKS[k].g);TRUCKS[k].g.visible=false}
+
+/* ---------- state ---------- */
+const CAP=3.0;
+const P={type:'gantung',level:1,x:44,z:195,th:-Math.PI/2,v:0,steer:0,truck:null,towed:null,anim:null};
+let state='menu',menuType='gantung',menuLevel=1,L=null,vehs=[],traffic=[],junk=[],time=0,delivered=0,mis=0,score=0,mcool=0,camH=Math.PI,tt=0,msgT=0;
+const keys={},tc={left:0,right:0,gas:0,brake:0};
+const ring=new THREE.Mesh(new THREE.RingGeometry(1.4,1.7,28),new THREE.MeshBasicMaterial({color:0xffb703,transparent:true,opacity:.9,side:THREE.DoubleSide}));
+ring.rotation.x=-Math.PI/2;ring.position.y=0.06;ring.visible=false;scene.add(ring);
+
+function params(lv){const targets=2+Math.floor((lv-1)/3);return{targets,decoys:Math.min(4+lv,22),traffic:2+Math.floor(lv/2),time:Math.round(targets*(75-lv*1.5)+40)}}
+
+function vcircles(g,type){
+  const d=VT[type],r=d.w/2+0.1,n=Math.max(1,Math.ceil(d.l/(1.9*r))),a=[],sx=Math.sin(g.rotation.y),cz=Math.cos(g.rotation.y);
+  for(let i=0;i<n;i++){const o=n===1?0:-(d.l/2-r)+i*(d.l-2*r)/(n-1);a.push({x:g.position.x+sx*o,z:g.position.z+cz*o,r})}
+  return a;
+}
+function clearLevel(){
+  for(const v of vehs)scene.remove(v.g);for(const t of traffic)scene.remove(t.g);for(const j of junk)scene.remove(j.g);
+  if(P.towed&&P.truck)P.truck.g.remove(P.towed.g);
+  vehs=[];traffic=[];junk=[];P.towed=null;P.anim=null;ring.visible=false;
+}
+let taken=[];
+function findSpot(d,em){
+  let r;
+  for(let k=0;k<400;k++){
+    const axis=Math.random()<.5?'z':'x',c=pick(ROADS),t=R(-222,222);
+    if(gapAt(t,19))continue;
+    let off=em?(Math.random()<.6?pick([-5.4,5.4]):pick([-8.7,8.7])):(Math.random()<.7?pick([-8.7,8.7]):pick([-5.4,5.4]));
+    if(d.l>8&&Math.abs(off)===5.4)off=Math.sign(off)*6.0;
+    const x=axis==='z'?c+off:t,z=axis==='z'?t:c+off;
+    if(nearWS(x,z)||x>-16&&x<80&&z>160&&z<230)continue;
+    r={x,z,yaw:axis==='z'?(off<0?Math.PI:0):(off<0?Math.PI/2:-Math.PI/2)};
+    if(taken.some(q=>Math.hypot(q.x-x,q.z-z)<15))continue;
+    taken.push(r);return r;
+  }
+  return r||{x:-150+8.7,z:-100,yaw:0};
+}
+function spawnLevel(){
+  clearLevel();
+  const n=L.targets+L.decoys;taken=[];
+  const roles=[];for(let i=0;i<L.targets;i++)roles.push('v');for(let i=0;i<L.decoys;i++)roles.push('d');shuffle(roles);
+  for(let i=0;i<n;i++){
+    let type,em=null;
+    if(roles[i]==='v'){
+      em=Math.random()<.5?'crash':'break';type=P.type==='gantung'?pick(HEAVY):pick(LIGHT.concat(HCAR));
+    }else{
+      const r=Math.random();
+      if(P.type==='gantung'){
+        if(r<.4){type=pick(HEAVY)}else if(r<.75){type=pick(LIGHT.concat(HCAR));em=Math.random()<.5?'crash':'break'}else type=pick(LIGHT.concat(HCAR));
+      }else{
+        if(r<.4)type=pick(LIGHT.concat(HCAR));else if(r<.8){type=pick(HEAVY);em=Math.random()<.5?'crash':'break'}else type=pick(HEAVY);
+      }
+    }
+    const d=VT[type],g=buildVehicle(type,pick(d.c==='car'?CARCOL:BIGCOL));
+    const sp=findSpot(d,em);let yaw=sp.yaw;
+    const fx=em?addEmergency(g,type,em):null;
+    if(em==='crash'){const mo=d.l>8?0.35:d.l>5?0.6:0.9;yaw+=R(-mo,mo)}
+    g.position.set(sp.x,0,sp.z);g.rotation.y=yaw;
+    scene.add(g);
+    vehs.push({g,type,em,fx,ph:Math.random()*6,hooked:false,circ:vcircles(g,type)});
+  }
+  // lalu lintas di jalan utara-selatan
+  const per=Math.max(1,Math.ceil(L.traffic/6));
+  for(const c of ROADS)for(const sd of[-1,1]){
+    const sp=R(9,13);
+    for(let k=0;k<per;k++){
+      const g=buildVehicle(pick(LIGHT),pick(CARCOL));
+      g.position.set(c+sd*1.8,0,-250+k*(500/per)+R(-8,8));g.rotation.y=sd<0?Math.PI:0;scene.add(g);
+      traffic.push({g,dir:sd<0?-1:1,sp});
+    }
+  }
+}
+
+/* ---------- aturan derek ---------- */
+function judge(v){
+  const d=VT[v.type];
+  if(P.type==='gantung'){
+    if(d.c!=='heavy')return{ok:false,why:v.em?'Itu mobil, bukan truk atau bus.':'Itu mobil yang sedang terparkir.'};
+    if(!v.em)return{ok:false,why:'Kendaraan ini hanya terparkir, tidak darurat.'};
+    return{ok:true};
+  }
+  if(!v.em)return{ok:false,why:'Mobil ini hanya terparkir, tidak darurat.'};
+  if(d.t>CAP)return{ok:false,why:d.n+' berbobot '+d.t+' ton, melebihi kapasitas flatbed '+CAP+' ton.'};
+  return{ok:true};
+}
+const MSG_G='Anda menderek kendaraan yang salah, Segera derek yang mengalami darurat lalu jangan menderek mobil pribadi';
+const MSG_F='Anda mengangkut kendaraan yang salah, Segera angkut mobil pribadi yang mengalami darurat dan jangan menderek yang bobot kendaraanya berlebih';
+function flash(main,sub,ok,ms){
+  const m=$('msg');m.className=ok?'ok':'';m.innerHTML='<b></b><span></span>';m.firstChild.textContent=main;m.lastChild.textContent=sub||'';
+  msgT=ms||4;
+}
+
+/* ---------- aksi E, animasi muat/lepas ---------- */
+const inDepot=()=>P.x>22&&P.x<56&&P.z>174&&P.z<216;
+function nearest(){
+  let b=null,bd=1e9;
+  for(const v of vehs){if(v.hooked)continue;const dd=Math.hypot(v.g.position.x-P.x,v.g.position.z-P.z);if(dd<bd){bd=dd;b=v}}
+  return b&&bd<P.truck.range?b:null;
+}
+function snap(g){return{pos:g.position.clone(),yaw:g.rotation.y,pitch:g.rotation.x,roll:g.rotation.z}}
+function locTo(T,x,y,z,pitch){T.g.updateMatrixWorld(true);return{pos:T.g.localToWorld(new V3(x,y,z)),yaw:T.g.rotation.y,pitch,roll:0}}
+function act(){
+  if(state!=='play'||P.anim)return;
+  const T=P.truck;
+  if(P.towed){
+    if(!inDepot()){flash('Bawa ke bengkel','Masuk ke bengkel derek (depo) untuk melepas muatan.',true,2.5);return}
+    if(Math.abs(P.v)>2){flash('Berhenti dulu','Hentikan truk sebelum melepas muatan.',true,2);return}
+    startUnload();return;
+  }
+  const v=nearest();if(!v)return;
+  if(Math.abs(P.v)>3){flash('Berhenti dulu','Hentikan truk sebelum menderek.',true,2);return}
+  if(mcool>0)return;
+  const j=judge(v);
+  if(!j.ok){
+    mcool=1;mis++;flash(P.type==='gantung'?MSG_G:MSG_F,j.why,false,5);
+    if(mis>=3)setTimeout(()=>{if(state==='play')endLevel(false,'Terlalu banyak kesalahan.')},1800);
+    return;
+  }
+  startLoad(v);
+}
+function startLoad(v){
+  const T=P.truck,d=VT[v.type];v.hooked=true;ring.visible=false;
+  const from=snap(v.g);let to;
+  if(P.type==='gantung'){const a=-0.3;to=locTo(T,0,d.l/2*Math.sin(0.3)+0.02,-(6.6+d.l/2*Math.cos(0.3)),a);to.lift=1.6;to.local=[0,to.pos.y,-(6.6+d.l/2*Math.cos(0.3))]}
+  else{to=locTo(T,0,1.14,-1.05,0);to.lift=0;to.local=[0,1.14,-1.05]}
+  P.anim={kind:'load',v,t:0,dur:P.type==='gantung'?1.8:2.2,from,to};
+}
+function startUnload(){
+  const T=P.truck,v=P.towed,d=VT[v.type];
+  scene.attach(v.g);
+  const from=snap(v.g);
+  const z=P.type==='gantung'?-(5+d.l/2+1.2):-(4.3+d.l/2+0.9);
+  const to=locTo(T,0,0,z,0);to.lift=P.type==='gantung'?1.6:0;
+  P.anim={kind:'unload',v,t:0,dur:P.type==='gantung'?1.8:2.2,from,to};
+}
+function stepAnim(dt){
+  const A=P.anim,T=P.truck;A.t+=dt/A.dur;const t=Math.min(1,A.t),s=t*t*(3-2*t),g=A.v.g,f=A.from,o=A.to;
+  g.position.lerpVectors(f.pos,o.pos,s);g.position.y+=Math.sin(Math.PI*t)*o.lift;
+  g.rotation.y=f.yaw+wrap(o.yaw-f.yaw)*s;
+  g.rotation.x=f.pitch+(o.pitch-f.pitch)*s+(P.type==='flatbed'?-0.3*Math.sin(Math.PI*t):0);
+  g.rotation.z=f.roll*(1-s);
+  if(P.type==='flatbed')T.bed.rotation.x=-0.36*Math.sin(Math.PI*t);
+  if(t<1)return;
+  if(A.kind==='load'){
+    T.g.attach(g);g.position.set(o.local[0],o.local[1],o.local[2]);g.rotation.set(o.pitch,0,0);
+    P.towed=A.v;P.anim=null;
+    if(P.type==='gantung'){const d=VT[A.v.type];T.cable(new V3(0,0.5*Math.cos(0.3)+d.l/2*Math.sin(0.3)+o.local[1]-0.02+0.0,o.local[2]+d.l/2*Math.cos(0.3)))}
+    flash('Terpasang','Bawa ke bengkel derek (lihat GPS) lalu tekan E untuk melepas.',true,2.5);
+  }else{
+    scene.remove(g);P.towed=null;P.anim=null;delivered++;score+=100;
+    if(P.type==='flatbed')T.bed.rotation.x=0;else T.cable(T.idleHook);
+    flash('Berhasil diantar',delivered+' dari '+L.targets+' kendaraan.',true,2.2);
+    if(delivered>=L.targets)setTimeout(()=>{if(state==='play')endLevel(true)},900);
+  }
+}
+
+/* ---------- level ---------- */
+function startLevel(type,lv){
+  P.type=type;P.level=lv;P.truck=TRUCKS[type];
+  for(const k in TRUCKS)TRUCKS[k].g.visible=k===type;
+  L=params(lv);time=L.time;delivered=0;mis=0;score=0;mcool=0;
+  Object.assign(P,{x:44,z:195,th:-Math.PI/2,v:0,steer:0});
+  camH=P.th;spawnLevel();
+  if(P.truck.bed)P.truck.bed.rotation.x=0;
+  if(P.truck.cable)P.truck.cable(P.truck.idleHook);
+  place();
+  cam.position.set(P.x-Math.sin(camH)*15,6,P.z-Math.cos(camH)*15);
+  state='play';$('menu').classList.add('hide');$('result').classList.add('hide');$('hud').classList.remove('hide');$('msg').classList.add('hide');
+  $('hTruck').textContent=P.truck.name;$('hLevel').textContent='Level '+lv;
+  $('hGoal').textContent='0/'+L.targets;$('hMis').textContent='0/3';
+  flash('Level '+lv,'Derek '+L.targets+' kendaraan darurat yang sesuai, lalu antar ke bengkel derek.',true,3.5);
+}
+function endLevel(win,why){
+  state='result';P.v=0;
+  const tl=Math.max(0,Math.ceil(time));
+  const total=Math.max(0,score+(win?tl*2:0)-mis*20);
+  $('hud').classList.add('hide');$('result').classList.remove('hide');
+  $('rTitle').textContent=win?'Level selesai':'Level gagal';$('rTitle').className='res '+(win?'win':'lose');
+  $('rSub').textContent=win?'Semua kendaraan darurat berhasil diantar.':(why||'Waktu habis.');
+  const kv=$('rKv');kv.innerHTML='';
+  [['Terantar',delivered+' / '+L.targets],['Sisa waktu',fmt(tl)],['Kesalahan',mis+' / 3'],['Skor',total]].forEach(([a,b])=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=a;dd.textContent=b;kv.append(dt,dd)});
+  if(win)mem[P.type]=Math.max(mem[P.type],Math.min(20,P.level+1));saveProg();
+  $('rNext').classList.toggle('hide',!(win&&P.level<20));
+}
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+/* ---------- menu ---------- */
+const CARDS={
+  gantung:{t:'Derek Gantung Tronton',tag:'Besar · sasis tronton',li:['Derek hanya truk dan bus yang sedang darurat (tabrakan berat atau kerusakan).','Jangan derek truk atau bus yang terparkir, dan jangan derek mobil.']},
+  flatbed:{t:'Flatbed Towing Hidrolik',tag:'Kecil · sasis engkel · kapasitas 3 ton',li:['Angkut hanya mobil yang sedang darurat (tabrakan atau kerusakan), termasuk SUV, van, dan pickup.','Jangan angkut mobil yang terparkir, dan jangan angkut truk atau bus (di atas 3 ton).']}
+};
+function drawMenu(){
+  const c=$('cards');c.innerHTML='';
+  for(const k of['gantung','flatbed']){
+    const b=document.createElement('button');b.className='card';b.setAttribute('aria-pressed',k===menuType);
+    const h=document.createElement('h2');h.textContent=CARDS[k].t;const tg=document.createElement('div');tg.className='tag';tg.textContent=CARDS[k].tag+' · level terbuka '+mem[k]+'/20';
+    const ul=document.createElement('ul');CARDS[k].li.forEach(x=>{const li=document.createElement('li');li.textContent=x;ul.append(li)});
+    b.append(h,tg,ul);b.onclick=()=>{menuType=k;drawMenu()};c.append(b);
+  }
+  for(const k in TRUCKS)TRUCKS[k].g.visible=k===menuType;
+  const lv=$('lv');lv.innerHTML='';
+  for(let i=1;i<=20;i++){const b=document.createElement('button');b.textContent=i;b.disabled=i>mem[menuType];if(i===mem[menuType])b.className='cur';b.setAttribute('aria-label','Level '+i);b.onclick=()=>startLevel(menuType,i);lv.append(b)}
+}
+function toMenu(){
+  state='menu';clearLevel();$('hud').classList.add('hide');$('result').classList.add('hide');$('menu').classList.remove('hide');
+  P.truck=TRUCKS[menuType];drawMenu();place();
+}
+$('rNext').onclick=()=>startLevel(P.type,P.level+1);
+$('rRetry').onclick=()=>startLevel(P.type,P.level);
+$('rMenu').onclick=()=>{menuType=P.type;toMenu()};
+
+/* ---------- input ---------- */
+addEventListener('keydown',e=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  keys[e.code]=1;if(e.code==='KeyE'&&!e.repeat)act();
+});
+addEventListener('keyup',e=>{keys[e.code]=0});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+const tEl=$('touch');
+function showTouch(){tEl.classList.add('on')}
+tEl.querySelectorAll('button').forEach(b=>{
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();showTouch();b.classList.add('dn');if(k==='act')act();else tc[k]=1});
+  const up=()=>{b.classList.remove('dn');if(k!=='act')tc[k]=0};
+  b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);
+});
+if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)showTouch();
+
+/* ---------- fisika pemain ---------- */
+function allowed(x,z,hw){
+  const lim=10.4-hw*0.5;
+  for(const c of ROADS){
+    if(Math.abs(x-c)<=lim&&Math.abs(z)<=HALF)return true;
+    if(Math.abs(z-c)<=lim&&Math.abs(x)<=HALF)return true;
+    for(const c2 of ROADS)if(Math.abs(x-c)<=RW&&Math.abs(z-c2)<=RW)return true;
+  }
+  return x>=7&&x<=61&&z>=173.6&&z<=216.4;
+}
+function place(){const T=P.truck;T.g.position.set(P.x,0,P.z);T.g.rotation.y=P.th}
+function stepPlayer(dt){
+  const T=P.truck;
+  const thr=(keys.KeyW||keys.ArrowUp||tc.gas)?1:0,brk=(keys.KeyS||keys.ArrowDown||tc.brake)?1:0;
+  const st=((keys.KeyA||keys.ArrowLeft||tc.left)?1:0)-((keys.KeyD||keys.ArrowRight||tc.right)?1:0);
+  const vmax=T.vmax*(P.towed?0.85:1);
+  if(P.anim){P.v*=Math.max(0,1-6*dt)}
+  else{
+    if(thr){if(P.v>=0)P.v+=T.acc*(1-P.v/vmax)*dt;else P.v+=T.acc*2.5*dt}
+    if(brk){if(P.v>0.2)P.v-=T.acc*2.2*dt;else P.v-=T.acc*0.6*dt}
+    if(!thr&&!brk){const dr=P.v*0.35*dt+Math.sign(P.v)*0.6*dt;if(Math.abs(dr)>=Math.abs(P.v))P.v=0;else P.v-=dr}
+    if(keys.Space)P.v*=Math.max(0,1-3*dt);
+  }
+  P.v=clamp(P.v,-6,vmax);
+  P.steer+=((P.anim?0:st)-P.steer)*Math.min(1,dt*6);
+  const eff=P.steer*T.maxSteer/(1+Math.abs(P.v)*0.07);
+  P.th+=Math.tan(eff)*P.v/T.wb*dt;
+  const nx=P.x+Math.sin(P.th)*P.v*dt,nz=P.z+Math.cos(P.th)*P.v*dt;let blk=false;
+  if(allowed(nx,P.z,T.hw))P.x=nx;else blk=true;
+  if(allowed(P.x,nz,T.hw))P.z=nz;else blk=true;
+  if(blk)P.v*=Math.max(0,1-5*dt);
+  // tabrakan lingkaran
+  let px=0,pz=0,hit=0;
+  const sx=Math.sin(P.th),cz=Math.cos(P.th);
+  const chk=(c)=>{for(const [o,r] of T.circ){const ax=P.x+sx*o,az=P.z+cz*o,dx=ax-c.x,dz=az-c.z,dd=Math.hypot(dx,dz),m=r+c.r;if(dd<m&&dd>1e-4){px+=dx/dd*(m-dd);pz+=dz/dd*(m-dd);hit=1}}};
+  for(const v of vehs)if(!v.hooked)for(const c of v.circ)chk(c);
+  for(const t of traffic){const tsx=t.g.position.x,tz=t.g.position.z;chk({x:tsx,z:tz+1.2,r:1.0});chk({x:tsx,z:tz-1.2,r:1.0})}
+  if(hit){const ox=P.x,oz=P.z;P.x+=px;P.z+=pz;if(!allowed(P.x,P.z,T.hw)){P.x=ox;P.z=oz}P.v*=Math.max(0,1-6*dt)}
+  place();
+  const rs=P.v*dt;
+  for(const w of T.wh){w.spin.rotation.x+=rs/w.r;if(w.steer)w.piv.rotation.y=P.steer*0.45}
+}
+function stepWorld(dt){
+  for(const t of traffic){t.g.position.z+=t.dir*t.sp*dt;if(t.g.position.z<-258)t.g.position.z+=516;if(t.g.position.z>258)t.g.position.z-=516}
+  for(let i=junk.length-1;i>=0;i--){junk[i].t-=dt;if(junk[i].t<=0){scene.remove(junk[i].g);junk.splice(i,1)}}
+}
+function fx(){
+  for(const v of vehs){
+    if(!v.fx)continue;v.fx.st.visible=Math.sin(tt*9+v.ph)>0;
+    for(const s of v.fx.sm){const p=(tt*0.35+s.ph)%1;s.m.position.set(Math.sin(tt+s.ph*6)*0.25,v.fx.h*0.5+p*2.8,v.fx.l/2-0.6);s.m.scale.setScalar(0.6+p*1.6);s.m.material.opacity=0.55*(1-p)}
+  }
+  const b=P.truck&&P.truck.beacon;if(b)b.visible=Math.sin(tt*8)>0;
+}
+
+/* ---------- HUD & minimap ---------- */
+const mm=$('mm'),mc=mm.getContext('2d'),gpsEl=$('gps');
+const LBL=t=>t==='bus'?'B':t==='truck'?'T':'M';
+let lastG='';
+function drawMap(){
+  const W=mm.width,K=W/480,X=x=>(x+240)*K,Y=z=>(z+240)*K;
+  mc.clearRect(0,0,W,W);mc.fillStyle='#17202b';mc.fillRect(0,0,W,W);
+  mc.fillStyle='#46505f';
+  for(const c of ROADS){mc.fillRect(X(c-RW),0,2*RW*K,W);mc.fillRect(0,Y(c-RW),W,2*RW*K)}
+  mc.fillStyle='#35d07f';mc.fillRect(X(WS.x0),Y(WS.z0),(WS.x1-WS.x0)*K,(WS.z1-WS.z0)*K);
+  mc.fillStyle='#04221a';mc.font='700 26px sans-serif';mc.textAlign='center';mc.textBaseline='middle';mc.fillText('D',X(41),Y(195));
+  const ems=vehs.filter(v=>v.em&&!v.hooked).map(v=>({v,d:Math.hypot(v.g.position.x-P.x,v.g.position.z-P.z)})).sort((a,b)=>a.d-b.d);
+  const px=X(P.x),py=Y(P.z);
+  mc.setLineDash([8,8]);mc.lineWidth=3;
+  if(P.towed){mc.strokeStyle='#35d07f';mc.beginPath();mc.moveTo(px,py);mc.lineTo(X(41),Y(195));mc.stroke()}
+  else if(ems[0]){mc.strokeStyle='#ffffff';mc.beginPath();mc.moveTo(px,py);mc.lineTo(X(ems[0].v.g.position.x),Y(ems[0].v.g.position.z));mc.stroke()}
+  mc.setLineDash([]);
+  const pulse=0.65+0.35*Math.sin(tt*6);
+  for(const {v} of ems){
+    const x=X(v.g.position.x),y=Y(v.g.position.z),heavy=VT[v.type].c==='heavy';
+    mc.globalAlpha=pulse;mc.fillStyle='#ff4d4d';
+    if(heavy)mc.fillRect(x-14,y-14,28,28);else{mc.beginPath();mc.arc(x,y,14,0,7);mc.fill()}
+    mc.globalAlpha=1;mc.fillStyle='#fff';mc.font='700 20px sans-serif';mc.fillText(LBL(v.type),x,y+1);
+  }
+  if(ems[0]&&!P.towed){mc.strokeStyle='#fff';mc.lineWidth=3;mc.beginPath();mc.arc(X(ems[0].v.g.position.x),Y(ems[0].v.g.position.z),20+4*Math.sin(tt*6),0,7);mc.stroke()}
+  const dx=Math.sin(P.th),dy=Math.cos(P.th);
+  mc.fillStyle='#ffb703';mc.strokeStyle='#17202b';mc.lineWidth=3;mc.beginPath();
+  mc.moveTo(px+dx*17,py+dy*17);mc.lineTo(px-dx*10-dy*10,py-dy*10+dx*10);mc.lineTo(px-dx*10+dy*10,py-dy*10-dx*10);mc.closePath();mc.fill();mc.stroke();
+  let h='<small>GPS</small>';
+  if(P.towed)h+=row('#35d07f','D','Bengkel derek',Math.hypot(41-P.x,195-P.z));
+  else if(!ems.length)h+='<div class="gr">Tidak ada kendaraan darurat</div>';
+  else for(const e of ems.slice(0,3))h+=row('#ff4d4d',LBL(e.v.type),VT[e.v.type].n,e.d);
+  if(h!==lastG){lastG=h;gpsEl.innerHTML=h}
+}
+function row(col,l,n,d){return '<div class="gr"><i style="background:'+col+'">'+l+'</i><span>'+n+'</span><b>'+Math.round(d)+' m</b></div>'}
+let lastP='';
+function setPrompt(t){if(t===lastP)return;lastP=t;const p=$('prompt');if(t){p.textContent=t;p.classList.remove('hide')}else p.classList.add('hide')}
+function hud(dt){
+  $('hTime').textContent=fmt(Math.max(0,time));$('hGoal').textContent=delivered+'/'+L.targets;$('hMis').textContent=mis+'/3';
+  $('hMisBox').classList.toggle('warn',mis>0);$('hSpeed').textContent=Math.round(Math.abs(P.v)*3.6)+' km/j';
+  if(msgT>0){msgT-=dt;$('msg').classList.toggle('hide',msgT<=0)}
+  let pr='';ring.visible=false;
+  if(!P.anim){
+    if(P.towed){pr=inDepot()?'[E] Lepas muatan di bengkel':'Bawa muatan masuk ke bengkel derek (ikuti GPS)'}
+    else{const v=nearest();if(v){const d=VT[v.type];ring.visible=true;ring.position.set(v.g.position.x,0.06,v.g.position.z);ring.scale.setScalar(Math.max(d.l,d.w*2)/3.2);pr='[E] '+(P.type==='gantung'?'Derek ':'Angkut ')+d.n+' · '+d.t+' ton'}}
+  }
+  setPrompt(pr);drawMap();
+}
+
+/* ---------- loop ---------- */
+let last=performance.now();
+const tmp=new V3();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.05,(now-last)/1000);last=now;tt+=dt;
+  if(state==='play'){
+    if(mcool>0)mcool-=dt;
+    time-=dt;stepPlayer(dt);stepWorld(dt);if(P.anim)stepAnim(dt);
+    if(time<=0&&state==='play'){time=0;endLevel(false,'Waktu habis.')}
+    const T=P.truck;
+    camH+=wrap(P.th-camH)*Math.min(1,dt*3.5);
+    const tg=P.towed&&P.type==='gantung',d=T.cam.d+(tg?13:0);
+    tmp.set(P.x-Math.sin(camH)*d,T.cam.h+(tg?3:0),P.z-Math.cos(camH)*d);cam.position.lerp(tmp,Math.min(1,dt*6));
+    cam.lookAt(P.x+Math.sin(camH)*6,1.6,P.z+Math.cos(camH)*6);
+    if(state==='play')hud(dt);
+  }else{
+    const a=tt*0.25;P.x=44;P.z=195;P.th=-Math.PI/2;place();
+    cam.position.set(44+Math.sin(a)*16,5.5,195+Math.cos(a)*16);cam.lookAt(44,1.6,195);
+  }
+  sun.position.set(P.x+50,80,P.z+30);sun.target.position.set(P.x,0,P.z);
+  fx();renderer.render(scene,cam);
+}
+toMenu();requestAnimationFrame(loop);
+window.__game={P,startLevel,act,get state(){return state},get vehs(){return vehs}};
+})();
+</script>
+
+</body></html>
